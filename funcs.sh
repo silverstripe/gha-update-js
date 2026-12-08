@@ -35,3 +35,32 @@ admin_branch() {
     fi
     echo "$ADMIN_BRANCH"
 }
+
+# Prints the space separated branch types to dispatch
+# Scheduled runs are staggered so that stable minor branches are updated one month before the next-minor
+# branch, which leaves time to merge-up the changes from the stable minor branches first
+# Minor betas are released between mid February and early March, and between mid August and early September
+# Any other month, or a manually triggered run, will dispatch all branch types
+# $1 - GitHub event name e.g. schedule
+# $2 - month number without a leading zero e.g. 6
+scheduled_branch_types() {
+    local EVENT_NAME=$1
+    local MONTH=$2
+    if [[ "$EVENT_NAME" == "schedule" ]]; then
+      if [[ "$MONTH" == "6" ]] || [[ "$MONTH" == "12" ]]; then
+        echo "prev-major-curr-minor curr-major-curr-minor"
+        return
+      elif [[ "$MONTH" == "1" ]] || [[ "$MONTH" == "7" ]]; then
+        echo "curr-major-next-minor"
+        return
+      fi
+    fi
+    echo "prev-major-curr-minor curr-major-curr-minor curr-major-next-minor"
+}
+
+# Prints 1 if the tag exists, otherwise 0
+# $1 - tag e.g. 6.0.0
+# $2 - path to a JSON array of tags from the GitHub API
+tag_exists() {
+    jq -r --arg tag "$1" 'if any(.[]; .name == $tag) then 1 else 0 end' "$2"
+}

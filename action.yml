@@ -32,8 +32,12 @@ runs:
       env:
         GITHUB_REPOSITORY: ${{ github.repository }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        EVENT_NAME: ${{ github.event_name }}
       run: |
-        for branch_type in prev-major-curr-minor curr-major-curr-minor curr-major-next-minor; do
+        source ${{ github.action_path }}/funcs.sh
+        BRANCH_TYPES=$(scheduled_branch_types "$EVENT_NAME" "$(date -u +%-m)")
+        echo "BRANCH_TYPES is $BRANCH_TYPES"
+        for branch_type in $BRANCH_TYPES; do
           # https://docs.github.com/en/rest/actions/workflows?apiVersion=2022-11-28#create-a-workflow-dispatch-event
           RESP_CODE=$(curl -w %{http_code} -s -L -o /dev/null \
             -X POST \
@@ -151,20 +155,16 @@ runs:
         rm __branches.json
         echo "FRAMEWORK_HIGHEST_MINOR is $FRAMEWORK_HIGHEST_MINOR"
         echo "framework_highest_minor=$FRAMEWORK_HIGHEST_MINOR" >> "$GITHUB_OUTPUT"
+        # Check if there is y.0.0 tag for the current supported major version of framework
+        FRAMEWORK_ZERO_TAG_EXISTS=$(tag_exists "$FRAMEWORK_SUPPORTED_MAJOR.0.0" __tags.json)
+        echo "FRAMEWORK_ZERO_TAG_EXISTS is $FRAMEWORK_ZERO_TAG_EXISTS"
+        echo "framework_zero_tag_exists=$FRAMEWORK_ZERO_TAG_EXISTS" >> "$GITHUB_OUTPUT"
         # Check if there is y.2.0 tag for the current supported major version of framework
-        FRAMEWORK_TWO_TAG_EXISTS=0
-        TWO_TAG=$(jq -r --arg framework_supported_major "$FRAMEWORK_SUPPORTED_MAJOR" '.[] | select(.name == $framework_supported_major + ".2.0")' __tags.json)
-        if ! [[ -z $TWO_TAG ]]; then
-          FRAMEWORK_TWO_TAG_EXISTS=1
-        fi
+        FRAMEWORK_TWO_TAG_EXISTS=$(tag_exists "$FRAMEWORK_SUPPORTED_MAJOR.2.0" __tags.json)
         echo "FRAMEWORK_TWO_TAG_EXISTS is $FRAMEWORK_TWO_TAG_EXISTS"
         echo "framework_two_tag_exists=$FRAMEWORK_TWO_TAG_EXISTS" >> "$GITHUB_OUTPUT"
         # Check if there is y.4.0 tag for the current supported major version of framework
-        FRAMEWORK_FOUR_TAG_EXISTS=0
-        FOUR_TAG=$(jq -r --arg framework_supported_major "$FRAMEWORK_SUPPORTED_MAJOR" '.[] | select(.name == $framework_supported_major + ".4.0")' __tags.json)
-        if ! [[ -z $FOUR_TAG ]]; then
-          FRAMEWORK_FOUR_TAG_EXISTS=1
-        fi
+        FRAMEWORK_FOUR_TAG_EXISTS=$(tag_exists "$FRAMEWORK_SUPPORTED_MAJOR.4.0" __tags.json)
         echo "FRAMEWORK_FOUR_TAG_EXISTS is $FRAMEWORK_FOUR_TAG_EXISTS"
         echo "framework_four_tag_exists=$FRAMEWORK_FOUR_TAG_EXISTS" >> "$GITHUB_OUTPUT"
         rm __tags.json
@@ -179,12 +179,14 @@ runs:
         BRANCH_TYPE: ${{ inputs.branch_type }}
         BRANCH_OFFSET: ${{ steps.derive-module-support.outputs.branch_offset }}
         FRAMEWORK_SUPPORTED_MAJOR: ${{ steps.derive-module-support.outputs.framework_supported_major }}
+        FRAMEWORK_ZERO_TAG_EXISTS: ${{ steps.derive-module-support.outputs.framework_zero_tag_exists }}
         FRAMEWORK_TWO_TAG_EXISTS: ${{ steps.derive-module-support.outputs.framework_two_tag_exists }}
         FRAMEWORK_FOUR_TAG_EXISTS: ${{ steps.derive-module-support.outputs.framework_four_tag_exists }}
       run: |
         source ${{ github.action_path }}/funcs.sh
-        # It's always assumed that this action is run every six months, and at least one month from a minor beta release
-        # meaning that whenever we get the highest minor branch for the current minor, that minor branch will currently be stable
+        # It's always assumed that this action is run on the schedule described in the README, which is at least one month
+        # from a minor beta release, meaning that whenever we get the highest minor branch for the current major, that
+        # minor branch will currently be stable, unless the current major has not had a stable release yet
         echo "DEFAULT_BRANCH is $DEFAULT_BRANCH"
         MAJOR=""
         if [[ "$BRANCH_TYPE" == "prev-major-curr-minor" ]]; then
@@ -197,6 +199,11 @@ runs:
           fi
           MAJOR=$((DEFAULT_BRANCH + $BRANCH_OFFSET - 1))
         elif [[ "$BRANCH_TYPE" == "curr-major-curr-minor" ]]; then
+          if [[ "$FRAMEWORK_ZERO_TAG_EXISTS" == "0" ]]; then
+            echo "The current major release line has not had a stable release yet, so the 'curr-major-curr-minor' run type should not create a pull-request"
+            echo "proceed=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           MAJOR=$(($DEFAULT_BRANCH + $BRANCH_OFFSET))
         elif [[ "$BRANCH_TYPE" == "curr-major-next-minor" ]]; then
           if [[ "$FRAMEWORK_FOUR_TAG_EXISTS" == "1" ]]; then
