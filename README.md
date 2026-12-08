@@ -59,3 +59,11 @@ The type of branch to run the action on. Examples assume that the current major 
 - `prev-major-curr-minor` - The current minor on the latest major e.g. 5.4 branch. If this branch is no longer in support, which is determined by the existance of a 6.2.0 tag, then the job will complete with a green status without creating a pull-request.
 - `curr-major-curr-minor` - Will target 6.0 branch
 - `curr-major-next-minor` - Will target 6 branch. If a 6.4.0 tag exists, then the job will complete with a green status without creating a pull-request.
+
+## Running the bats tests
+
+The update JS support logic in `funcs.sh` is tested with [bats](https://github.com/bats-core/bats-core) 1.7 or newer, which needs `jq`.
+
+```bash
+bats tests/funcs.bats
+```
