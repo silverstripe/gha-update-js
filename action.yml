@@ -103,6 +103,7 @@ runs:
         GITHUB_REPOSITORY: ${{ github.repository }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
+        source ${{ github.action_path }}/funcs.sh
         # Fetch repositories.json from silverstripe/supported-modules
         RESP_CODE=$(curl -w %{http_code} -s -L -o __repositories.json \
           https://raw.githubusercontent.com/silverstripe/supported-modules/refs/heads/main/repositories.json
@@ -146,8 +147,7 @@ runs:
           cat __branches.json
           exit 1
         fi
-        # Get the highest supported framework minor branch
-        FRAMEWORK_HIGHEST_MINOR=$(jq -r --arg framework_supported_major "$FRAMEWORK_SUPPORTED_MAJOR" '[ .[] | select(.name | test("^" + $framework_supported_major + "\\.\\d+$")) | .name ] | sort_by(split(".") | .[1] | tonumber) | .[-1]' __branches.json  | cut -d'.' -f2)
+        FRAMEWORK_HIGHEST_MINOR=$(highest_minor "$FRAMEWORK_SUPPORTED_MAJOR" __branches.json)
         rm __branches.json
         echo "FRAMEWORK_HIGHEST_MINOR is $FRAMEWORK_HIGHEST_MINOR"
         echo "framework_highest_minor=$FRAMEWORK_HIGHEST_MINOR" >> "$GITHUB_OUTPUT"
@@ -182,6 +182,7 @@ runs:
         FRAMEWORK_TWO_TAG_EXISTS: ${{ steps.derive-module-support.outputs.framework_two_tag_exists }}
         FRAMEWORK_FOUR_TAG_EXISTS: ${{ steps.derive-module-support.outputs.framework_four_tag_exists }}
       run: |
+        source ${{ github.action_path }}/funcs.sh
         # It's always assumed that this action is run every six months, and at least one month from a minor beta release
         # meaning that whenever we get the highest minor branch for the current minor, that minor branch will currently be stable
         echo "DEFAULT_BRANCH is $DEFAULT_BRANCH"
@@ -230,7 +231,7 @@ runs:
           fi
           # Find the highest minor branch for major
           echo "MAJOR is $MAJOR"
-          HIGHEST_MINOR=$(jq -r --arg major "$MAJOR" '[ .[] | select(.name | test("^" + $major + "\\.\\d+$")) | .name ] | sort_by(split(".") | .[1] | tonumber) | .[-1]' __branches.json | cut -d'.' -f2)
+          HIGHEST_MINOR=$(highest_minor "$MAJOR" __branches.json)
           echo "HIGHEST_MINOR is $HIGHEST_MINOR"
           MODULE_BRANCH="$MAJOR.$HIGHEST_MINOR"
         fi
@@ -253,19 +254,8 @@ runs:
         FRAMEWORK_SUPPORTED_MAJOR: ${{ steps.derive-module-support.outputs.framework_supported_major }}
         FRAMEWORK_HIGHEST_MINOR: ${{ steps.derive-module-support.outputs.framework_highest_minor }}
       run: |
-        if [[ "$BRANCH_TYPE" == "prev-major-curr-minor" ]]; then
-          ADMIN_MAJOR=$((FRAMEWORK_SUPPORTED_MAJOR - 4))
-          ADMIN_BRANCH="$ADMIN_MAJOR.4"
-        elif [[ "$BRANCH_TYPE" == "curr-major-curr-minor" ]]; then
-          ADMIN_MAJOR=$((FRAMEWORK_SUPPORTED_MAJOR - 3))
-          ADMIN_BRANCH="$ADMIN_MAJOR.$FRAMEWORK_HIGHEST_MINOR"
-        elif [[ "$BRANCH_TYPE" == 'curr-major-next-minor' ]]; then
-          ADMIN_BRANCH=$((FRAMEWORK_SUPPORTED_MAJOR - 3))
-        fi
-        if ! [[ "$ADMIN_BRANCH" =~ ^[0-9]+$ ]] && ! [[ "$ADMIN_BRANCH" =~ ^[0-9]+\.[0-9]+$ ]]; then
-          echo "ADMIN_BRANCH '$ADMIN_BRANCH' is non-numeric"
-          exit 1
-        fi
+        source ${{ github.action_path }}/funcs.sh
+        ADMIN_BRANCH=$(admin_branch "$BRANCH_TYPE" "$FRAMEWORK_SUPPORTED_MAJOR" "$FRAMEWORK_HIGHEST_MINOR")
         echo "ADMIN_BRANCH is $ADMIN_BRANCH"
         echo "admin_branch=$ADMIN_BRANCH" >> "$GITHUB_OUTPUT"
 
