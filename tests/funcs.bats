@@ -64,3 +64,66 @@ setup() {
     [ "$output" = "" ]
     [ "$stderr" = "ADMIN_BRANCH '3.' is non-numeric" ]
 }
+
+# scheduled_branch_types
+
+@test "scheduled_branch_types dispatches the stable minor branch types in June and December" {
+    for month in 6 12; do
+        run scheduled_branch_types schedule "$month"
+        [ "$status" -eq 0 ]
+        [ "$output" = "prev-major-curr-minor curr-major-curr-minor" ]
+    done
+}
+
+@test "scheduled_branch_types dispatches the next minor branch type in January and July" {
+    for month in 1 7; do
+        run scheduled_branch_types schedule "$month"
+        [ "$status" -eq 0 ]
+        [ "$output" = "curr-major-next-minor" ]
+    done
+}
+
+@test "scheduled_branch_types dispatches all branch types in any other month" {
+    for month in 2 3 4 5 8 9 10 11; do
+        run scheduled_branch_types schedule "$month"
+        [ "$status" -eq 0 ]
+        [ "$output" = "prev-major-curr-minor curr-major-curr-minor curr-major-next-minor" ]
+    done
+}
+
+@test "scheduled_branch_types dispatches all branch types when triggered manually" {
+    for month in 1 6 7 12; do
+        run scheduled_branch_types workflow_dispatch "$month"
+        [ "$status" -eq 0 ]
+        [ "$output" = "prev-major-curr-minor curr-major-curr-minor curr-major-next-minor" ]
+    done
+}
+
+# tag_exists
+
+@test "tag_exists prints 1 when the tag exists" {
+    echo '[{"name":"6.1.0"},{"name":"6.0.0"},{"name":"5.4.0"}]' > "$BATS_TEST_TMPDIR/tags.json"
+    run tag_exists 6.0.0 "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -eq 0 ]
+    [ "$output" = "1" ]
+}
+
+@test "tag_exists prints 0 when the tag does not exist" {
+    echo '[{"name":"6.0.0-rc1"},{"name":"16.0.0"},{"name":"5.0.0"}]' > "$BATS_TEST_TMPDIR/tags.json"
+    run tag_exists 6.0.0 "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -eq 0 ]
+    [ "$output" = "0" ]
+}
+
+@test "tag_exists prints 0 when there are no tags" {
+    echo '[]' > "$BATS_TEST_TMPDIR/tags.json"
+    run tag_exists 6.0.0 "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -eq 0 ]
+    [ "$output" = "0" ]
+}
+
+@test "tag_exists fails on invalid JSON" {
+    echo 'not json' > "$BATS_TEST_TMPDIR/tags.json"
+    run tag_exists 6.0.0 "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -ne 0 ]
+}

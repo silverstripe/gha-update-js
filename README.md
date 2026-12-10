@@ -4,7 +4,7 @@ Update JS dependencies in core Silverstripe modules, create new bundles and crea
 
 ## Usage:
 
-It is intended to be [run on a schedule](https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#scheduled-events). You can copy the below example verbatim, and just modify the schedule to suit your use case.
+It is intended to be [run on a schedule](https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#scheduled-events). You can copy the below example verbatim. You can change the minute and hour of the schedule, but keep the day of the month and the months the same, because the action uses the month to decide which branches to update.
 
 This workflow can also be triggered manually. When triggering it manually there will be a dropdown that lets you specify the `branch_type` which is passed as an input.
 
@@ -13,9 +13,9 @@ This workflow can also be triggered manually. When triggering it manually there 
 name: Update JS
 
 on:
-  # Run on a schedule of twice per year
+  # Run on day 1 of the month in January, June, July and December
   schedule:
-    - cron: '0 0 1 2,8 *'
+    - cron: '0 0 1 1,6,7,12 *'
   workflow_dispatch:
     inputs:
       branch_type:
@@ -55,9 +55,12 @@ jobs:
 
 The type of branch to run the action on. Examples assume that the current major is 6 and the latest stable release is 6.0
 
-- `schedule` - Will dispatch the `update-js.yml` workflow on the repository that called this action three times, each time with one of the other `branch_type` input values e.g. `prev-major-curr-minor`.
+- `schedule` - Will dispatch the `update-js.yml` workflow on the repository that called this action, once for each of the other `branch_type` input values. Scheduled runs are staggered so that the stable minor branches are updated one month before the next minor branch, which leaves time to merge-up the stable minor branch changes first:
+  - June and December - dispatches `prev-major-curr-minor` and `curr-major-curr-minor`
+  - January and July - dispatches `curr-major-next-minor`, at least 6 weeks before the next minor beta release
+  - Any other month, or when triggered manually - dispatches all three branch types
 - `prev-major-curr-minor` - The current minor on the latest major e.g. 5.4 branch. If this branch is no longer in support, which is determined by the existance of a 6.2.0 tag, then the job will complete with a green status without creating a pull-request.
-- `curr-major-curr-minor` - Will target 6.0 branch
+- `curr-major-curr-minor` - Will target 6.0 branch. If a 6.0.0 tag does not exist yet, then the job will complete with a green status without creating a pull-request.
 - `curr-major-next-minor` - Will target 6 branch. If a 6.4.0 tag exists, then the job will complete with a green status without creating a pull-request.
 
 ## Running the bats tests
