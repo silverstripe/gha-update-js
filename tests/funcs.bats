@@ -99,6 +99,51 @@ setup() {
     done
 }
 
+# supported_major
+
+write_repositories() {
+    echo '{"supportedModules":[{"packagist":"silverstripe/admin","majorVersionMapping":{"6":["3"],"7":["4"]}},{"packagist":"silverstripe/framework","majorVersionMapping":{'"$1"'}}]}' > "$BATS_TEST_TMPDIR/repositories.json"
+}
+
+@test "supported_major ignores a newer major without a stable x.0.0 tag" {
+    write_repositories '"5":["5"],"6":["6"],"7":["7"]'
+    echo '[{"name":"7.0.0-alpha1"},{"name":"6.3.0"},{"name":"6.0.0"},{"name":"5.0.0"}]' > "$BATS_TEST_TMPDIR/tags.json"
+    run supported_major "$BATS_TEST_TMPDIR/repositories.json" "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -eq 0 ]
+    [ "$output" = "6" ]
+}
+
+@test "supported_major prints the newest major once it has a stable x.0.0 tag" {
+    write_repositories '"5":["5"],"6":["6"],"7":["7"]'
+    echo '[{"name":"7.0.0"},{"name":"6.0.0"},{"name":"5.0.0"}]' > "$BATS_TEST_TMPDIR/tags.json"
+    run supported_major "$BATS_TEST_TMPDIR/repositories.json" "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -eq 0 ]
+    [ "$output" = "7" ]
+}
+
+@test "supported_major sorts majors numerically" {
+    write_repositories '"9":["9"],"10":["10"]'
+    echo '[{"name":"10.0.0"},{"name":"9.0.0"}]' > "$BATS_TEST_TMPDIR/tags.json"
+    run supported_major "$BATS_TEST_TMPDIR/repositories.json" "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -eq 0 ]
+    [ "$output" = "10" ]
+}
+
+@test "supported_major prints nothing when no major has a stable x.0.0 tag" {
+    write_repositories '"6":["6"],"7":["7"]'
+    echo '[{"name":"7.0.0-alpha1"},{"name":"6.0.0-rc1"}]' > "$BATS_TEST_TMPDIR/tags.json"
+    run supported_major "$BATS_TEST_TMPDIR/repositories.json" "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -eq 0 ]
+    [ "$output" = "" ]
+}
+
+@test "supported_major fails on invalid repositories JSON" {
+    echo 'not json' > "$BATS_TEST_TMPDIR/repositories.json"
+    echo '[{"name":"6.0.0"}]' > "$BATS_TEST_TMPDIR/tags.json"
+    run supported_major "$BATS_TEST_TMPDIR/repositories.json" "$BATS_TEST_TMPDIR/tags.json"
+    [ "$status" -ne 0 ]
+}
+
 # tag_exists
 
 @test "tag_exists prints 1 when the tag exists" {

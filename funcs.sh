@@ -58,6 +58,23 @@ scheduled_branch_types() {
     echo "prev-major-curr-minor curr-major-curr-minor curr-major-next-minor"
 }
 
+# Prints the current major of silverstripe/framework, which is the highest major that has a stable x.0.0 tag
+# A major without a stable release yet, e.g. one only in development, is not the current major
+# Prints nothing if no major has a stable x.0.0 tag
+# $1 - path to repositories.json from silverstripe/supported-modules
+# $2 - path to a JSON array of tags from the GitHub API
+supported_major() {
+    local MAJORS
+    local MAJOR
+    MAJORS=$(jq -r '.supportedModules[] | select(.packagist == "silverstripe/framework") | .majorVersionMapping | keys[]' "$1" | sort -rn) || return 1
+    for MAJOR in $MAJORS; do
+        if [[ $(tag_exists "$MAJOR.0.0" "$2") == "1" ]]; then
+            echo "$MAJOR"
+            return
+        fi
+    done
+}
+
 # Prints 1 if the tag exists, otherwise 0
 # $1 - tag e.g. 6.0.0
 # $2 - path to a JSON array of tags from the GitHub API
