@@ -53,14 +53,14 @@ jobs:
 
 #### branch_type
 
-The type of branch to run the action on. Examples assume that the current major is 6 and the latest stable release is 6.0
+The type of branch to run the action on. The current major is the highest major of `silverstripe/framework` that has a stable x.0.0 tag, so a major still in development is not the current major. Examples assume that the current major is 6 and the latest stable release is 6.0
 
 - `schedule` - Will dispatch the `update-js.yml` workflow on the repository that called this action, once for each of the other `branch_type` input values. Scheduled runs are staggered so that the stable minor branches are updated one month before the next minor branch, which leaves time to merge-up the stable minor branch changes first:
   - June and December - dispatches `prev-major-curr-minor` and `curr-major-curr-minor`
   - January and July - dispatches `curr-major-next-minor`, at least 6 weeks before the next minor beta release
   - Any other month, or when triggered manually - dispatches all three branch types
 - `prev-major-curr-minor` - The current minor on the latest major e.g. 5.4 branch. If this branch is no longer in support, which is determined by the existance of a 6.2.0 tag, then the job will complete with a green status without creating a pull-request.
-- `curr-major-curr-minor` - Will target 6.0 branch. If a 6.0.0 tag does not exist yet, then the job will complete with a green status without creating a pull-request.
+- `curr-major-curr-minor` - Will target 6.0 branch.
 - `curr-major-next-minor` - Will target 6 branch. If a 6.4.0 tag exists, then the job will complete with a green status without creating a pull-request.
 
 ## Running the bats tests
